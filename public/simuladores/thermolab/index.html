@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#111311" />
+    <title>ThermoLab — Energia e refrigeração</title>
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="app.js"></script>
+  </head>
+  <body>
+    <header class="top">
+      <div class="navwrap">
+        <a href="#laboratorio" class="brand" aria-label="ThermoLab, início"
+          ><span class="brandmark" data-icon="fan"></span>Thermo<span
+            >Lab</span
+          ></a
+        >
+        <nav aria-label="Navegação principal">
+          <a href="#laboratorio" data-route="laboratorio">Laboratório</a
+          ><a href="#simulador" data-route="simulador">Simulador</a
+          ><a href="#desafio" data-route="desafio">Desafio</a>
+        </nav>
+        <button id="present" class="present">
+          <i data-icon="present"></i><span>Modo aula</span>
+        </button>
+      </div>
+    </header>
+    <main>
+      <section id="laboratorio" class="page">
+        <div class="intro">
+          <div class="eyebrow"><b></b> LABORATÓRIO INTERATIVO</div>
+          <h1>Energia e refrigeração<span>.</span></h1>
+          <p>
+            Explore os componentes e descubra como o calor percorre o gabinete.
+          </p>
+        </div>
+        <div class="workbench">
+          <section
+            class="viewer"
+            id="viewer"
+            aria-label="Visualizador de componentes"
+          >
+            <div class="viewerhead">
+              <h2><i data-icon="cube"></i>Visualizador 3D</h2>
+              <div class="segments" aria-label="Modo de visualização">
+                <button id="isolated"><i data-icon="box"></i>Isolado</button
+                ><button id="mounted">
+                  <i data-icon="case"></i>No gabinete
+                </button>
+              </div>
+            </div>
+            <div class="stage" id="stage">
+              <div class="scale"></div>
+              <div class="stage-meta">
+                <span class="point"></span><span id="stageCode"></span>
+              </div>
+              <div class="art" id="art"><img id="product" alt="" /></div>
+              <svg
+                id="flowOverlay"
+                class="flow"
+                viewBox="0 0 600 260"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+              >
+                <g id="flowLines"></g>
+              </svg>
+              <div class="axis" aria-hidden="true">
+                <svg viewBox="0 0 55 50">
+                  <path
+                    d="M22 32V6M22 32l22 9M22 32L4 43"
+                    fill="none"
+                    stroke="currentColor"
+                  />
+                  <g fill="currentColor" font-size="8" font-family="monospace">
+                    <text x="20" y="6">Y</text>
+                    <text x="46" y="44">X</text>
+                    <text x="0" y="49">Z</text>
+                  </g>
+                </svg>
+              </div>
+              <div class="zoom">
+                <button id="smaller" aria-label="Diminuir zoom">
+                  <i data-icon="minus"></i></button
+                ><button id="larger" aria-label="Aumentar zoom">
+                  <i data-icon="plus"></i></button
+                ><button id="expand" aria-label="Ampliar visualizador">
+                  <i data-icon="expand"></i>
+                </button>
+              </div>
+            </div>
+            <div class="viewfoot">
+              <button id="motion">
+                <i data-icon="pause"></i><span>Pausar animação</span></button
+              ><label class="switchlabel" for="flow"
+                ><i data-icon="wind"></i><span id="flowLabel">Fluxo de ar</span
+                ><input id="flow" type="checkbox" /><span class="switch"></span
+              ></label>
+            </div>
+          </section>
+          <aside class="details" aria-live="polite">
+            <div class="eyebrow">
+              <i data-icon="scan"></i> FICHA DO COMPONENTE
+            </div>
+            <h2 id="name"></h2>
+            <span class="tag" id="type"></span>
+            <p id="description"></p>
+            <div id="specs"></div>
+            <div class="tip">
+              <span data-icon="bulb"></span>
+              <div>
+                <strong>Observe</strong>
+                <p id="observation"></p>
+              </div>
+            </div>
+          </aside>
+        </div>
+        <section class="selectpanel">
+          <div class="sectionheading">
+            <h2>Selecione um componente</h2>
+            <span>03 componentes</span>
+          </div>
+          <div id="cards" class="cards"></div>
+        </section>
+      </section>
+      <section id="simulador" class="page" hidden>
+        <div class="intro">
+          <div class="eyebrow"><b></b> SIMULAÇÃO INTERATIVA</div>
+          <h1>Consumo e calor<span>.</span></h1>
+          <p>
+            Altere uma variável por vez e acompanhe o que acontece com o
+            processador.
+          </p>
+        </div>
+        <div class="simgrid">
+          <section class="panel">
+            <h2><i data-icon="adjust"></i>Condições do teste</h2>
+            <label class="range" for="load"
+              >Carga de trabalho <output id="loadOut"></output></label
+            ><input
+              type="range"
+              id="load"
+              min="0"
+              max="100"
+              step="5"
+              value="65"
+            /><label class="range" for="limit"
+              >Limite de potência da CPU <output id="limitOut"></output></label
+            ><input
+              type="range"
+              id="limit"
+              min="30"
+              max="120"
+              step="5"
+              value="90"
+            /><label class="range" for="hours"
+              >Tempo de uso <output id="hoursOut"></output></label
+            ><input type="range" id="hours" min="1" max="12" value="2" /><label
+              class="range"
+              for="vent"
+              >Circulação de ar no gabinete</label
+            ><select id="vent">
+              <option value="free">Entradas e saídas livres</option>
+              <option value="blocked">
+                Entrada parcialmente obstruída
+              </option></select
+            ><button id="resetSim" class="secondary">
+              <i data-icon="reset"></i>Restaurar cenário
+            </button>
+          </section>
+          <section class="panel results" aria-live="polite">
+            <div class="eyebrow"><b></b> MODELO DIDÁTICO</div>
+            <h2>Resposta do sistema</h2>
+            <div class="meters">
+              <div>
+                <i data-icon="bolt"></i><strong id="watts"></strong
+                ><small>Potência da CPU</small>
+              </div>
+              <div>
+                <i data-icon="clock"></i><strong id="energy"></strong
+                ><small>Energia da CPU</small>
+              </div>
+              <div>
+                <i data-icon="temp"></i><strong id="temp"></strong
+                ><small>Temperatura estimada</small>
+              </div>
+            </div>
+            <div class="thermal-track" aria-hidden="true">
+              <div id="thermalBar"></div>
+            </div>
+            <p id="simExplain"></p>
+            <details>
+              <summary>Como ler a simulação</summary>
+              <p>
+                Potência é a taxa de consumo naquele instante. Energia é
+                potência multiplicada pelo tempo. Neste cenário, a demanda varia
+                de 15 a 120 W e a potência usada fica limitada ao teto
+                escolhido. A fonte converte a energia da tomada e alimenta todo
+                o computador. Os valores exibidos consideram apenas a CPU.
+              </p>
+              <p>
+                Para comparar cenários, o modelo considera ambiente a 25 °C e
+                temperatura de equilíbrio igual a 25 + potência × resistência
+                térmica. A resistência ilustrativa passa de 0,42 para 0,62 °C/W
+                com a obstrução. Em um PC real, hardware, firmware e controle de
+                rotação mudam a resposta.
+              </p>
+            </details>
+          </section>
+        </div>
+      </section>
+      <section id="desafio" class="page" hidden>
+        <div class="intro">
+          <div class="eyebrow"><b></b> APLICAÇÃO INDIVIDUAL</div>
+          <h1>Desafio térmico<span>.</span></h1>
+          <p>
+            Analise cada situação e escolha a explicação que os dados sustentam.
+          </p>
+        </div>
+        <section class="panel quiz" id="quiz" aria-live="polite"></section>
+      </section>
+    </main>
+    <footer>
+      <span class="footbrand"><i data-icon="fan"></i>ThermoLab</span
+      ><span>IFMS · Campus Ponta Porã</span><span>Prof. Erickson Dutra</span>
+    </footer>
+  </body>
+</html>

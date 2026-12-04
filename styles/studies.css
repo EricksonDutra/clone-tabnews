@@ -538,6 +538,9 @@ em {
   border-radius: 10px;
   transition: border-color 0.2s;
 }
+.computer-panel {
+  grid-column: 1 / -1;
+}
 .feature-panel:hover {
   border-color: #9dac82;
 }
@@ -719,6 +722,22 @@ em {
   max-width: 1160px;
   margin: auto;
   padding: 36px 44px 75px;
+}
+.computer-jump {
+  display: block;
+  margin-top: 8px;
+}
+.computer-resource {
+  margin-top: 48px;
+}
+.computer-embed {
+  display: block;
+  width: 100%;
+  height: 85vh;
+  min-height: 480px;
+  margin-top: 24px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
 }
 .back-link {
   font-size: 11px;
