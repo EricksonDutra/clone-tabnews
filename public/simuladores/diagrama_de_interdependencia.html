@@ -1,0 +1,1626 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Interdependência entre CPU, RAM, SSD e o Sistema Operacional</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      body {
+        font-family: "Inter", sans-serif;
+        background-color: #f4f6f8;
+        margin: 0;
+        padding: 0;
+        overflow-x: hidden;
+      }
+
+      /* Padrão de grade idêntico ao fundo da imagem original */
+      .diagram-grid {
+        background-color: #fafbfa;
+        background-image:
+          linear-gradient(to right, #ecefed 1px, transparent 1px),
+          linear-gradient(to bottom, #ecefed 1px, transparent 1px);
+        background-size: 20px 20px;
+      }
+
+      /* Animação de fluxo contínuo das linhas tracejadas */
+      @keyframes pulseFlow {
+        to {
+          stroke-dashoffset: -40;
+        }
+      }
+
+      .animated-stream {
+        stroke-dasharray: 8 12;
+        animation: pulseFlow 1.2s linear infinite;
+      }
+
+      /* Efeito de transição suave para destaques */
+      .flow-group,
+      .node-group {
+        transition:
+          opacity 0.35s ease,
+          filter 0.35s ease,
+          transform 0.25s ease;
+      }
+
+      .node-group {
+        cursor: pointer;
+      }
+
+      .node-group:hover .node-box {
+        filter: drop-shadow(0px 6px 12px rgba(0, 0, 0, 0.12));
+      }
+
+      .dimmed {
+        opacity: 0.16 !important;
+        filter: grayscale(60%);
+      }
+
+      .highlighted-node .node-box {
+        stroke-width: 3.5px !important;
+        filter: drop-shadow(0px 8px 16px rgba(37, 99, 235, 0.22));
+      }
+
+      /* Sombra suave idêntica às caixas do esquema */
+      .box-shadow-svg {
+        filter: drop-shadow(0px 3px 4px rgba(0, 0, 0, 0.08));
+      }
+    </style>
+  </head>
+  <body
+    class="min-h-screen flex flex-col items-center justify-center p-2 sm:p-4 select-none"
+  >
+    <!-- Barra de Controles Interativos (Ocultável para gravar GIF limpo) -->
+    <div
+      id="control-bar"
+      class="w-full max-w-[1150px] bg-white border border-slate-200 rounded-xl shadow-sm px-4 py-3 mb-3 flex flex-wrap items-center justify-between gap-3 transition-all duration-300 z-20"
+    >
+      <div class="flex flex-wrap items-center gap-1.5">
+        <span
+          class="text-xs font-bold uppercase tracking-wider text-slate-400 mr-2 flex items-center gap-1"
+        >
+          <svg
+            class="w-4 h-4 text-blue-600"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M13 10V3L4 14h7v7l9-11h-7z"
+            />
+          </svg>
+          Visualizar Fluxo:
+        </span>
+        <button
+          onclick="setFilter('all')"
+          id="btn-all"
+          class="filter-btn active bg-blue-600 text-white text-xs font-semibold px-3 py-1.5 rounded-lg shadow-xs transition"
+        >
+          Simultâneo Completo
+        </button>
+        <button
+          onclick="setFilter('os')"
+          id="btn-os"
+          class="filter-btn bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold px-3 py-1.5 rounded-lg transition"
+        >
+          Controle do SO
+        </button>
+        <button
+          onclick="setFilter('cpu-ram')"
+          id="btn-cpu-ram"
+          class="filter-btn bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold px-3 py-1.5 rounded-lg transition"
+        >
+          Execução (CPU ↔ RAM)
+        </button>
+        <button
+          onclick="setFilter('storage')"
+          id="btn-storage"
+          class="filter-btn bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold px-3 py-1.5 rounded-lg transition"
+        >
+          Dados & Arquivos (SSD)
+        </button>
+      </div>
+
+      <div class="flex items-center gap-4 ml-auto">
+        <!-- Controle de Velocidade -->
+        <div class="hidden sm:flex items-center gap-2">
+          <label for="speed-Range" class="text-xs font-medium text-slate-500"
+            >Velocidade:</label
+          >
+          <input
+            id="speed-Range"
+            type="range"
+            min="0.4"
+            max="2.5"
+            step="0.1"
+            value="1.2"
+            oninput="updateSpeed(this.value)"
+            class="w-20 accent-blue-600 cursor-pointer h-1.5 bg-slate-200 rounded-lg"
+          />
+        </div>
+
+        <!-- Botão Pausar/Reproduzir -->
+        <button
+          onclick="togglePause()"
+          id="btn-pause"
+          class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition"
+        >
+          <span id="pause-icon">⏸</span>
+          <span id="pause-text">Pausar</span>
+        </button>
+
+        <!-- Modo Gravador de GIF / Apresentação Limpa -->
+        <button
+          onclick="toggleCleanMode(true)"
+          class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg shadow-xs flex items-center gap-1.5 transition"
+          title="Oculta todos os botões para você gravar a tela em GIF ou tirar print"
+        >
+          <svg
+            class="w-3.5 h-3.5"
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+          >
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              stroke-width="2"
+              d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"
+            />
+          </svg>
+          Modo GIF / Slide Limpo
+        </button>
+      </div>
+    </div>
+
+    <!-- Botão Flutuante Discreto para Sair do Modo Limpo -->
+    <button
+      id="exit-clean-btn"
+      onclick="toggleCleanMode(false)"
+      class="hidden fixed top-4 right-4 z-50 bg-slate-900/75 hover:bg-slate-900 text-white text-xs font-semibold px-3.5 py-2 rounded-full shadow-lg backdrop-blur-xs flex items-center gap-1.5 transition opacity-30 hover:opacity-100"
+    >
+      <svg
+        class="w-4 h-4"
+        fill="none"
+        stroke="currentColor"
+        viewBox="0 0 24 24"
+      >
+        <path
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          stroke-width="2"
+          d="M4 6h16M4 12h16m-7 6h7"
+        />
+      </svg>
+      Mostrar Controles
+    </button>
+
+    <!-- Container Principal do Diagrama (Proporção de Slide 4:3 / 16:10) -->
+    <div
+      id="diagram-wrapper"
+      class="relative w-full max-w-[1150px] diagram-grid border border-slate-200/90 rounded-xl shadow-md overflow-hidden"
+    >
+      <!-- SVG Vetorial de Alta Nitidez (Textos 100% em Português) -->
+      <svg id="main-svg" viewBox="0 0 1150 820" class="w-full h-auto block">
+        <defs>
+          <!-- Marcadores de Setas -->
+          <!-- Seta Azul Escuro (SO) -->
+          <marker
+            id="arrow-blue"
+            viewBox="0 0 10 10"
+            refX="8"
+            refY="5"
+            markerWidth="6.5"
+            markerHeight="6.5"
+            orient="auto-start-reverse"
+          >
+            <path d="M 0 1 L 9 5 L 0 9 L 2.2 5 z" fill="#23496d" />
+          </marker>
+          <!-- Seta Verde Escuro (RAM) -->
+          <marker
+            id="arrow-green"
+            viewBox="0 0 10 10"
+            refX="8"
+            refY="5"
+            markerWidth="6.5"
+            markerHeight="6.5"
+            orient="auto-start-reverse"
+          >
+            <path d="M 0 1 L 9 5 L 0 9 L 2.2 5 z" fill="#2c6b45" />
+          </marker>
+          <!-- Seta Marrom/Laranja (SSD / Barramento) -->
+          <marker
+            id="arrow-brown"
+            viewBox="0 0 10 10"
+            refX="8"
+            refY="5"
+            markerWidth="6.5"
+            markerHeight="6.5"
+            orient="auto-start-reverse"
+          >
+            <path d="M 0 1 L 9 5 L 0 9 L 2.2 5 z" fill="#925b36" />
+          </marker>
+
+          <!-- Filtro de Brilho para as Bolinhas de Dados -->
+          <filter id="glow-pulse" x="-30%" y="-30%" width="160%" height="160%">
+            <feGaussianBlur stdDeviation="2.5" result="blur" />
+            <feComposite in="SourceGraphic" in2="blur" operator="over" />
+          </filter>
+        </defs>
+
+        <!-- ==================== TÍTULO PRINCIPAL ==================== -->
+        <g transform="translate(575, 52)" text-anchor="middle">
+          <text
+            y="0"
+            fill="#111827"
+            font-size="27"
+            font-weight="800"
+            letter-spacing="0.3"
+          >
+            INTERDEPENDÊNCIA ENTRE CPU, RAM, SSD
+          </text>
+          <text
+            y="34"
+            fill="#111827"
+            font-size="27"
+            font-weight="800"
+            letter-spacing="0.3"
+          >
+            E O SISTEMA OPERACIONAL
+          </text>
+        </g>
+
+        <!-- ==================== LINHAS DE FLUXO E CONEXÕES ==================== -->
+
+        <!-- 1. ESQUERDA EXTERNA: SSD -> SO (Requisições de Memória) -->
+        <g class="flow-group" data-flows="all os storage" data-nodes="os ssd">
+          <path
+            id="path-ssd-os-outer"
+            d="M 450 722 L 175 722 Q 165 722 165 712 L 165 215 Q 165 205 175 205 L 442 205"
+            fill="none"
+            stroke="#23496d"
+            stroke-width="2.3"
+            marker-end="url(#arrow-blue)"
+          />
+          <path
+            d="M 450 722 L 175 722 Q 165 722 165 712 L 165 215 Q 165 205 175 205 L 442 205"
+            fill="none"
+            stroke="#60a5fa"
+            stroke-width="2.5"
+            class="animated-stream"
+            opacity="0.75"
+          />
+          <!-- Pulso Luminoso -->
+          <circle
+            r="4.5"
+            fill="#3b82f6"
+            filter="url(#glow-pulse)"
+            class="data-dot"
+            data-base-dur="4.5"
+          >
+            <animateMotion dur="4.5s" repeatCount="indefinite" rotate="auto">
+              <mpath href="#path-ssd-os-outer" />
+            </animateMotion>
+          </circle>
+          <circle
+            r="4.5"
+            fill="#3b82f6"
+            filter="url(#glow-pulse)"
+            class="data-dot"
+            data-base-dur="4.5"
+          >
+            <animateMotion
+              dur="4.5s"
+              begin="2.25s"
+              repeatCount="indefinite"
+              rotate="auto"
+            >
+              <mpath href="#path-ssd-os-outer" />
+            </animateMotion>
+          </circle>
+
+          <!-- Rótulo Esquerdo + Ícone Azul -->
+          <g transform="translate(132, 456)">
+            <text
+              x="0"
+              y="0"
+              text-anchor="end"
+              fill="#1f2937"
+              font-size="14.5"
+              font-weight="600"
+            >
+              Requisições
+            </text>
+            <text
+              x="0"
+              y="17"
+              text-anchor="end"
+              fill="#1f2937"
+              font-size="14.5"
+              font-weight="600"
+            >
+              de Memória
+            </text>
+            <!-- Ícone de Módulo de Requisição Azul -->
+            <g transform="translate(8, -10)">
+              <rect x="0" y="10" width="20" height="14" rx="2" fill="#23496d" />
+              <circle
+                cx="10"
+                cy="8"
+                r="6"
+                fill="#3b82f6"
+                stroke="#1e3a8a"
+                stroke-width="1.2"
+              />
+              <circle cx="10" cy="8" r="2.2" fill="#ffffff" />
+              <line
+                x1="4"
+                y1="18"
+                x2="16"
+                y2="18"
+                stroke="#93c5fd"
+                stroke-width="1.5"
+              />
+            </g>
+          </g>
+        </g>
+
+        <!-- 2. ESQUERDA INTERNA SUPERIOR: SO <-> RAM (Instruções/Dados) -->
+        <g class="flow-group" data-flows="all os" data-nodes="os ram">
+          <path
+            id="path-os-ram-left"
+            d="M 442 236 L 208 236 Q 198 236 198 246 L 198 442 Q 198 452 208 452 L 442 452"
+            fill="none"
+            stroke="#23496d"
+            stroke-width="2.3"
+            marker-start="url(#arrow-blue)"
+            marker-end="url(#arrow-blue)"
+          />
+          <path
+            d="M 442 236 L 208 236 Q 198 236 198 246 L 198 442 Q 198 452 208 452 L 442 452"
+            fill="none"
+            stroke="#60a5fa"
+            stroke-width="2.5"
+            class="animated-stream"
+            opacity="0.75"
+          />
+          <circle
+            r="4.5"
+            fill="#2563eb"
+            filter="url(#glow-pulse)"
+            class="data-dot"
+            data-base-dur="3.2"
+          >
+            <animateMotion dur="3.2s" repeatCount="indefinite">
+              <mpath href="#path-os-ram-left" />
+            </animateMotion>
+          </circle>
+          <text
+            x="320"
+            y="443"
+            text-anchor="middle"
+            fill="#1f2937"
+            font-size="14.5"
+            font-weight="600"
+          >
+            Instruções/Dados
+          </text>
+        </g>
+
+        <!-- 3. ESQUERDA INTERNA INFERIOR: RAM <-> SSD (Velocidade/Latência e Sistema de Arquivos/Escrita) -->
+        <g class="flow-group" data-flows="all storage" data-nodes="ram ssd">
+          <path
+            id="path-ram-ssd-left"
+            d="M 442 480 L 208 480 Q 198 480 198 490 L 198 682 Q 198 692 208 692 L 442 692"
+            fill="none"
+            stroke="#23496d"
+            stroke-width="2.3"
+            marker-start="url(#arrow-blue)"
+            marker-end="url(#arrow-blue)"
+          />
+          <path
+            d="M 442 480 L 208 480 Q 198 480 198 490 L 198 682 Q 198 692 208 692 L 442 692"
+            fill="none"
+            stroke="#60a5fa"
+            stroke-width="2.5"
+            class="animated-stream"
+            opacity="0.75"
+          />
+          <circle
+            r="4.5"
+            fill="#2563eb"
+            filter="url(#glow-pulse)"
+            class="data-dot"
+            data-base-dur="3.4"
+          >
+            <animateMotion dur="3.4s" repeatCount="indefinite">
+              <mpath href="#path-ram-ssd-left" />
+            </animateMotion>
+          </circle>
+          <text
+            x="320"
+            y="472"
+            text-anchor="middle"
+            fill="#1f2937"
+            font-size="14.5"
+            font-weight="600"
+          >
+            Velocidade/Latência
+          </text>
+          <text
+            x="320"
+            y="683"
+            text-anchor="middle"
+            fill="#1f2937"
+            font-size="14.5"
+            font-weight="600"
+          >
+            Sistema de Arquivos / Escrita
+          </text>
+        </g>
+
+        <!-- 4. CENTRO VERTICAL: SO <-> RAM (Alocação e Gerenciamento de Memória) -->
+        <g class="flow-group" data-flows="all os" data-nodes="os ram">
+          <!-- Seta Desce: Alocação -->
+          <path
+            id="path-os-ram-down"
+            d="M 563 282 L 563 375"
+            fill="none"
+            stroke="#2c6b45"
+            stroke-width="2.4"
+            marker-end="url(#arrow-green)"
+          />
+          <circle
+            r="4"
+            fill="#10b981"
+            filter="url(#glow-pulse)"
+            class="data-dot"
+            data-base-dur="1.6"
+          >
+            <animateMotion dur="1.6s" repeatCount="indefinite">
+              <mpath href="#path-os-ram-down" />
+            </animateMotion>
+          </circle>
+          <text
+            x="530"
+            y="340"
+            text-anchor="end"
+            fill="#1f2937"
+            font-size="14.5"
+            font-weight="600"
+          >
+            Alocação
+          </text>
+          <!-- Mini Ícone Verde de Alocação -->
+          <g transform="translate(536, 322)">
+            <rect
+              x="0"
+              y="0"
+              width="16"
+              height="22"
+              rx="2"
+              fill="#3b8256"
+              stroke="#1e4620"
+              stroke-width="1"
+            />
+            <circle cx="8" cy="15" r="3.5" fill="#a7f3d0" />
+            <line
+              x1="4"
+              y1="5"
+              x2="12"
+              y2="5"
+              stroke="#ffffff"
+              stroke-width="1.5"
+            />
+            <line
+              x1="4"
+              y1="8"
+              x2="10"
+              y2="8"
+              stroke="#ffffff"
+              stroke-width="1.5"
+            />
+          </g>
+
+          <!-- Seta Sobe: Gerenciamento de Memória -->
+          <path
+            id="path-ram-os-up"
+            d="M 587 383 L 587 290"
+            fill="none"
+            stroke="#2c6b45"
+            stroke-width="2.4"
+            marker-end="url(#arrow-green)"
+          />
+          <circle
+            r="4"
+            fill="#10b981"
+            filter="url(#glow-pulse)"
+            class="data-dot"
+            data-base-dur="1.6"
+          >
+            <animateMotion dur="1.6s" begin="0.8s" repeatCount="indefinite">
+              <mpath href="#path-ram-os-up" />
+            </animateMotion>
+          </circle>
+          <!-- Mini Ícone de Pilha/Banco de Memória Verde -->
+          <g transform="translate(597, 321)">
+            <ellipse
+              cx="11"
+              cy="5"
+              rx="10"
+              ry="3.5"
+              fill="#4d8b65"
+              stroke="#1e4620"
+              stroke-width="1"
+            />
+            <path
+              d="M1 5 v6 c0 2 4.5 3.5 10 3.5 s10 -1.5 10 -3.5 v-6"
+              fill="#4d8b65"
+              stroke="#1e4620"
+              stroke-width="1"
+            />
+            <path
+              d="M1 11 v6 c0 2 4.5 3.5 10 3.5 s10 -1.5 10 -3.5 v-6"
+              fill="#3b7251"
+              stroke="#1e4620"
+              stroke-width="1"
+            />
+            <path
+              d="M1 17 v5 c0 2 4.5 3.5 10 3.5 s10 -1.5 10 -3.5 v-5"
+              fill="#2c583d"
+              stroke="#1e4620"
+              stroke-width="1"
+            />
+          </g>
+          <text
+            x="626"
+            y="331"
+            text-anchor="start"
+            fill="#1f2937"
+            font-size="14.5"
+            font-weight="600"
+          >
+            Gerenciamento
+          </text>
+          <text
+            x="626"
+            y="348"
+            text-anchor="start"
+            fill="#1f2937"
+            font-size="14.5"
+            font-weight="600"
+          >
+            de Memória
+          </text>
+        </g>
+
+        <!-- 5. CENTRO INFERIOR VERTICAL: RAM <-> SSD -->
+        <g class="flow-group" data-flows="all storage" data-nodes="ram ssd">
+          <!-- Seta Sobe: Mantém cache intermediário ativo -->
+          <path
+            id="path-ssd-ram-up"
+            d="M 563 625 L 563 532"
+            fill="none"
+            stroke="#2c6b45"
+            stroke-width="2.4"
+            marker-end="url(#arrow-green)"
+          />
+          <circle
+            r="4"
+            fill="#10b981"
+            filter="url(#glow-pulse)"
+            class="data-dot"
+            data-base-dur="1.8"
+          >
+            <animateMotion dur="1.8s" repeatCount="indefinite">
+              <mpath href="#path-ssd-ram-up" />
+            </animateMotion>
+          </circle>
+          <text
+            x="552"
+            y="574"
+            text-anchor="end"
+            fill="#1f2937"
+            font-size="14.5"
+            font-weight="600"
+          >
+            Mantém cache
+          </text>
+          <text
+            x="552"
+            y="592"
+            text-anchor="end"
+            fill="#1f2937"
+            font-size="14.5"
+            font-weight="600"
+          >
+            intermediário ativo
+          </text>
+
+          <!-- Seta Desce: Armazenamento Não Volátil -->
+          <path
+            id="path-ram-ssd-down"
+            d="M 587 524 L 587 617"
+            fill="none"
+            stroke="#925b36"
+            stroke-width="2.4"
+            marker-end="url(#arrow-brown)"
+          />
+          <circle
+            r="4"
+            fill="#ea580c"
+            filter="url(#glow-pulse)"
+            class="data-dot"
+            data-base-dur="1.8"
+          >
+            <animateMotion dur="1.8s" begin="0.9s" repeatCount="indefinite">
+              <mpath href="#path-ram-ssd-down" />
+            </animateMotion>
+          </circle>
+          <!-- Mini Ícone de Pilha/Cilindro Laranja -->
+          <g transform="translate(597, 564)">
+            <ellipse
+              cx="10"
+              cy="4.5"
+              rx="9.5"
+              ry="3.2"
+              fill="#d97736"
+              stroke="#6b3410"
+              stroke-width="1"
+            />
+            <path
+              d="M0.5 4.5 v5.5 c0 1.8 4.2 3.2 9.5 3.2 s9.5 -1.4 9.5 -3.2 v-5.5"
+              fill="#d97736"
+              stroke="#6b3410"
+              stroke-width="1"
+            />
+            <path
+              d="M0.5 10 v5.5 c0 1.8 4.2 3.2 9.5 3.2 s9.5 -1.4 9.5 -3.2 v-5.5"
+              fill="#c06024"
+              stroke="#6b3410"
+              stroke-width="1"
+            />
+            <path
+              d="M0.5 15.5 v5.5 c0 1.8 4.2 3.2 9.5 3.2 s9.5 -1.4 9.5 -3.2 v-5.5"
+              fill="#9c4a18"
+              stroke="#6b3410"
+              stroke-width="1"
+            />
+          </g>
+          <text
+            x="625"
+            y="575"
+            text-anchor="start"
+            fill="#1f2937"
+            font-size="14.5"
+            font-weight="600"
+          >
+            Armazenamento
+          </text>
+          <text
+            x="625"
+            y="592"
+            text-anchor="start"
+            fill="#1f2937"
+            font-size="14.5"
+            font-weight="600"
+          >
+            Não Volátil
+          </text>
+        </g>
+
+        <!-- 6. TOPO DIREITA: SO <-> CPU (Escalonamento/Interrupções e Requisições de Recursos) -->
+        <g class="flow-group" data-flows="all os" data-nodes="os cpu">
+          <!-- Linha Externa Superior: SO <-> CPU -->
+          <path
+            id="path-os-cpu-top"
+            d="M 708 205 L 955 205 Q 965 205 965 215 L 965 268"
+            fill="none"
+            stroke="#23496d"
+            stroke-width="2.3"
+            marker-start="url(#arrow-blue)"
+            marker-end="url(#arrow-blue)"
+          />
+          <path
+            d="M 708 205 L 955 205 Q 965 205 965 215 L 965 268"
+            fill="none"
+            stroke="#60a5fa"
+            stroke-width="2.5"
+            class="animated-stream"
+            opacity="0.75"
+          />
+          <circle
+            r="4.5"
+            fill="#2563eb"
+            filter="url(#glow-pulse)"
+            class="data-dot"
+            data-base-dur="2.2"
+          >
+            <animateMotion dur="2.2s" repeatCount="indefinite">
+              <mpath href="#path-os-cpu-top" />
+            </animateMotion>
+          </circle>
+
+          <!-- Linha Interna Superior: CPU -> SO (Requisições de Recursos) -->
+          <path
+            id="path-cpu-os-inner"
+            d="M 930 275 L 930 242 Q 930 232 920 232 L 705 232"
+            fill="none"
+            stroke="#23496d"
+            stroke-width="2.2"
+          />
+          <circle
+            r="4"
+            fill="#3b82f6"
+            filter="url(#glow-pulse)"
+            class="data-dot"
+            data-base-dur="2.0"
+          >
+            <animateMotion dur="2.0s" repeatCount="indefinite">
+              <mpath href="#path-cpu-os-inner" />
+            </animateMotion>
+          </circle>
+
+          <text
+            x="836"
+            y="195"
+            text-anchor="middle"
+            fill="#1f2937"
+            font-size="14.5"
+            font-weight="600"
+          >
+            Escalonamento/Interrupções
+          </text>
+          <text
+            x="815"
+            y="253"
+            text-anchor="middle"
+            fill="#1f2937"
+            font-size="14.5"
+            font-weight="600"
+          >
+            Requisições de Recursos
+          </text>
+          <text
+            x="975"
+            y="232"
+            text-anchor="start"
+            fill="#1f2937"
+            font-size="14.5"
+            font-weight="600"
+          >
+            Gerenciamento
+          </text>
+          <text
+            x="975"
+            y="249"
+            text-anchor="start"
+            fill="#1f2937"
+            font-size="14.5"
+            font-weight="600"
+          >
+            de Memória
+          </text>
+        </g>
+
+        <!-- 7. MEIO DIREITA: RAM <-> CPU (Instruções/Dados e Carregar/Salvar) -->
+        <g class="flow-group" data-flows="all cpu-ram" data-nodes="ram cpu">
+          <!-- Linha Superior: RAM -> CPU (Instruções/Dados) -->
+          <path
+            id="path-ram-cpu-upper"
+            d="M 705 462 L 897 462 Q 907 462 907 452 L 907 398"
+            fill="none"
+            stroke="#2c6b45"
+            stroke-width="2.3"
+          />
+          <path
+            d="M 705 462 L 897 462 Q 907 462 907 452 L 907 398"
+            fill="none"
+            stroke="#34d399"
+            stroke-width="2.5"
+            class="animated-stream"
+            opacity="0.8"
+          />
+          <circle
+            r="4.5"
+            fill="#10b981"
+            filter="url(#glow-pulse)"
+            class="data-dot"
+            data-base-dur="1.9"
+          >
+            <animateMotion dur="1.9s" repeatCount="indefinite">
+              <mpath href="#path-ram-cpu-upper" />
+            </animateMotion>
+          </circle>
+
+          <text
+            x="795"
+            y="451"
+            text-anchor="middle"
+            fill="#1f2937"
+            font-size="14.5"
+            font-weight="600"
+          >
+            Instruções/Dados
+          </text>
+          <!-- Mini Ícone Documento Amarelo -->
+          <g transform="translate(866, 434)">
+            <path
+              d="M0 2 C0 0.9 0.9 0 2 0 H12 L17 5 V20 C17 21.1 16.1 22 15 22 H2 C0.9 22 0 21.1 0 20 Z"
+              fill="#e6c35c"
+              stroke="#6b5310"
+              stroke-width="1.2"
+            />
+            <path
+              d="M12 0 V5 H17"
+              fill="none"
+              stroke="#6b5310"
+              stroke-width="1.2"
+            />
+            <line
+              x1="3.5"
+              y1="9"
+              x2="13.5"
+              y2="9"
+              stroke="#6b5310"
+              stroke-width="1.3"
+            />
+            <line
+              x1="3.5"
+              y1="13"
+              x2="13.5"
+              y2="13"
+              stroke="#6b5310"
+              stroke-width="1.3"
+            />
+            <line
+              x1="3.5"
+              y1="17"
+              x2="10"
+              y2="17"
+              stroke="#6b5310"
+              stroke-width="1.3"
+            />
+          </g>
+
+          <!-- Linha Inferior: CPU <-> RAM (Carregar/Salvar) -->
+          <path
+            id="path-cpu-ram-lower"
+            d="M 713 485 L 921 485 Q 931 485 931 475 L 931 405"
+            fill="none"
+            stroke="#2c6b45"
+            stroke-width="2.3"
+            marker-start="url(#arrow-green)"
+            marker-end="url(#arrow-green)"
+          />
+          <circle
+            r="4.5"
+            fill="#059669"
+            filter="url(#glow-pulse)"
+            class="data-dot"
+            data-base-dur="2.1"
+          >
+            <animateMotion
+              dur="2.1s"
+              repeatCount="indefinite"
+              keyPoints="1;0"
+              keyTimes="0;1"
+              calcMode="linear"
+            >
+              <mpath href="#path-cpu-ram-lower" />
+            </animateMotion>
+          </circle>
+          <text
+            x="815"
+            y="505"
+            text-anchor="middle"
+            fill="#1f2937"
+            font-size="14.5"
+            font-weight="600"
+          >
+            Carregar/Salvar
+          </text>
+        </g>
+
+        <!-- 8. DIREITA EXTERNA VERTICAL: CPU <-> SSD (Barramento de Dados, E/S e Longo Prazo) -->
+        <g class="flow-group" data-flows="all storage" data-nodes="cpu ssd">
+          <!-- Linha Interna Marrom: SSD -> CPU (Sistema de Arquivos / E/S) -->
+          <path
+            id="path-ssd-cpu-io"
+            d="M 705 692 L 944 692 Q 954 692 954 682 L 954 406"
+            fill="none"
+            stroke="#925b36"
+            stroke-width="2.3"
+            marker-end="url(#arrow-brown)"
+          />
+          <path
+            d="M 705 692 L 944 692 Q 954 692 954 682 L 954 406"
+            fill="none"
+            stroke="#f97316"
+            stroke-width="2.4"
+            class="animated-stream"
+            opacity="0.75"
+          />
+          <circle
+            r="4.5"
+            fill="#ea580c"
+            filter="url(#glow-pulse)"
+            class="data-dot"
+            data-base-dur="3.2"
+          >
+            <animateMotion dur="3.2s" repeatCount="indefinite">
+              <mpath href="#path-ssd-cpu-io" />
+            </animateMotion>
+          </circle>
+
+          <!-- Linha Externa Marrom: CPU -> SSD (Armazenamento de Longo Prazo) -->
+          <path
+            id="path-cpu-ssd-long"
+            d="M 978 398 L 978 712 Q 978 722 968 722 L 713 722"
+            fill="none"
+            stroke="#925b36"
+            stroke-width="2.3"
+            marker-end="url(#arrow-brown)"
+          />
+          <circle
+            r="4.5"
+            fill="#d97706"
+            filter="url(#glow-pulse)"
+            class="data-dot"
+            data-base-dur="3.2"
+          >
+            <animateMotion dur="3.2s" begin="1.6s" repeatCount="indefinite">
+              <mpath href="#path-cpu-ssd-long" />
+            </animateMotion>
+          </circle>
+
+          <text
+            x="828"
+            y="683"
+            text-anchor="middle"
+            fill="#1f2937"
+            font-size="14.5"
+            font-weight="600"
+          >
+            Sistema de Arquivos / E/S
+          </text>
+          <text
+            x="828"
+            y="744"
+            text-anchor="middle"
+            fill="#1f2937"
+            font-size="14.5"
+            font-weight="600"
+          >
+            Armazenamento de Longo Prazo
+          </text>
+          <text
+            x="988"
+            y="558"
+            text-anchor="start"
+            fill="#1f2937"
+            font-size="14.5"
+            font-weight="600"
+          >
+            Barramento
+          </text>
+          <text
+            x="988"
+            y="575"
+            text-anchor="start"
+            fill="#1f2937"
+            font-size="14.5"
+            font-weight="600"
+          >
+            de Dados
+          </text>
+        </g>
+
+        <!-- ==================== 4 CAIXAS DOS COMPONENTES PRINCIPAIS ==================== -->
+
+        <!-- COMPONENTE 1: SISTEMA OPERACIONAL (SO) -->
+        <g class="node-group" id="node-os" onclick="selectComponent('os')">
+          <text
+            x="575"
+            y="168"
+            text-anchor="middle"
+            fill="#111827"
+            font-size="18.5"
+            font-weight="700"
+          >
+            SISTEMA OPERACIONAL (SO)
+          </text>
+          <rect
+            class="node-box box-shadow-svg"
+            x="450"
+            y="178"
+            width="250"
+            height="102"
+            rx="8"
+            fill="#1e466e"
+            stroke="#122b46"
+            stroke-width="2"
+          />
+          <text
+            x="575"
+            y="222"
+            text-anchor="middle"
+            fill="#ffffff"
+            font-size="33"
+            font-weight="800"
+          >
+            SO
+          </text>
+          <text
+            x="575"
+            y="246"
+            text-anchor="middle"
+            fill="#e2e8f0"
+            font-size="14"
+            font-weight="500"
+          >
+            Gerenciamento de Recursos
+          </text>
+          <text
+            x="575"
+            y="265"
+            text-anchor="middle"
+            fill="#e2e8f0"
+            font-size="14"
+            font-weight="500"
+          >
+            Escalonamento
+          </text>
+        </g>
+
+        <!-- COMPONENTE 2: RAM (Memória Principal) -->
+        <g class="node-group" id="node-ram" onclick="selectComponent('ram')">
+          <rect
+            class="node-box box-shadow-svg"
+            x="450"
+            y="385"
+            width="250"
+            height="138"
+            rx="8"
+            fill="#d4ebd9"
+            stroke="#527961"
+            stroke-width="2"
+          />
+          <text
+            x="575"
+            y="409"
+            text-anchor="middle"
+            fill="#111827"
+            font-size="17.5"
+            font-weight="700"
+          >
+            RAM (Memória Principal)
+          </text>
+
+          <!-- Ícone Vetorial do Pente de Memória RAM (Idêntico ao Original) -->
+          <g transform="translate(514, 420)">
+            <!-- Placa PCB Verde -->
+            <rect
+              x="0"
+              y="0"
+              width="122"
+              height="48"
+              rx="2"
+              fill="#3c8c4a"
+              stroke="#1b4324"
+              stroke-width="1.8"
+            />
+            <!-- Entalhes laterais -->
+            <circle
+              cx="0"
+              cy="16"
+              r="3.5"
+              fill="#d4ebd9"
+              stroke="#1b4324"
+              stroke-width="1.5"
+            />
+            <circle
+              cx="122"
+              cy="16"
+              r="3.5"
+              fill="#d4ebd9"
+              stroke="#1b4324"
+              stroke-width="1.5"
+            />
+            <!-- Chips de Memória Pretos/Verde-Escuros -->
+            <rect
+              x="11"
+              y="7"
+              width="18"
+              height="24"
+              rx="1.5"
+              fill="#1d4d26"
+              stroke="#0f2914"
+              stroke-width="1.2"
+            />
+            <rect
+              x="35"
+              y="7"
+              width="18"
+              height="24"
+              rx="1.5"
+              fill="#1d4d26"
+              stroke="#0f2914"
+              stroke-width="1.2"
+            />
+            <!-- Pontos centrais do PCB -->
+            <circle cx="61" cy="13" r="1.5" fill="#102a15" />
+            <circle cx="61" cy="19" r="1.5" fill="#102a15" />
+            <circle cx="61" cy="25" r="1.5" fill="#102a15" />
+            <rect
+              x="69"
+              y="7"
+              width="18"
+              height="24"
+              rx="1.5"
+              fill="#1d4d26"
+              stroke="#0f2914"
+              stroke-width="1.2"
+            />
+            <rect
+              x="93"
+              y="7"
+              width="18"
+              height="24"
+              rx="1.5"
+              fill="#1d4d26"
+              stroke="#0f2914"
+              stroke-width="1.2"
+            />
+            <!-- Contatos Dourados Inferiores -->
+            <rect
+              x="6"
+              y="39"
+              width="50"
+              height="9"
+              fill="#e6b84c"
+              stroke="#1b4324"
+              stroke-width="1.2"
+            />
+            <rect
+              x="64"
+              y="39"
+              width="52"
+              height="9"
+              fill="#e6b84c"
+              stroke="#1b4324"
+              stroke-width="1.2"
+            />
+            <!-- Divisórias dos pinos dourados -->
+            <path
+              d="M12 39v9 M18 39v9 M24 39v9 M30 39v9 M36 39v9 M42 39v9 M48 39v9 M70 39v9 M76 39v9 M82 39v9 M88 39v9 M94 39v9 M100 39v9 M106 39v9 M112 39v9"
+              stroke="#1b4324"
+              stroke-width="1"
+            />
+          </g>
+
+          <text
+            x="575"
+            y="490"
+            text-anchor="middle"
+            fill="#111827"
+            font-size="14.5"
+            font-weight="600"
+          >
+            Volátil
+          </text>
+          <text
+            x="575"
+            y="508"
+            text-anchor="middle"
+            fill="#111827"
+            font-size="14.5"
+            font-weight="600"
+          >
+            Acesso de Alta Velocidade
+          </text>
+        </g>
+
+        <!-- COMPONENTE 3: SSD (Armazenamento Secundário) -->
+        <g class="node-group" id="node-ssd" onclick="selectComponent('ssd')">
+          <rect
+            class="node-box box-shadow-svg"
+            x="450"
+            y="626"
+            width="250"
+            height="138"
+            rx="8"
+            fill="#fde3d2"
+            stroke="#8c6246"
+            stroke-width="2"
+          />
+          <text
+            x="575"
+            y="650"
+            text-anchor="middle"
+            fill="#111827"
+            font-size="16"
+            font-weight="700"
+          >
+            SSD (Armazenamento Secundário)
+          </text>
+
+          <!-- Ícone Vetorial do Drive SSD Laranja (Idêntico ao Original) -->
+          <g transform="translate(541, 661)">
+            <rect
+              x="0"
+              y="0"
+              width="68"
+              height="90"
+              rx="6"
+              fill="#eb8242"
+              stroke="#43200a"
+              stroke-width="2"
+            />
+            <rect
+              x="6"
+              y="6"
+              width="56"
+              height="78"
+              rx="3"
+              fill="none"
+              stroke="#43200a"
+              stroke-width="1.2"
+            />
+            <!-- Parafusos nos cantos -->
+            <circle cx="11" cy="11" r="1.5" fill="#43200a" />
+            <circle cx="57" cy="11" r="1.5" fill="#43200a" />
+            <circle cx="57" cy="60" r="1.5" fill="#43200a" />
+            <!-- Rótulo SSD no meio -->
+            <text
+              x="34"
+              y="48"
+              text-anchor="middle"
+              fill="#1f2937"
+              font-size="18.5"
+              font-weight="800"
+            >
+              SSD
+            </text>
+            <!-- Detalhe inferior de leitura/conector -->
+            <path
+              d="M 12 78 C 12 67, 28 67, 28 78"
+              fill="none"
+              stroke="#43200a"
+              stroke-width="1.5"
+            />
+            <polygon
+              points="24,78 38,65 41,68 29,78"
+              fill="#fde3d2"
+              stroke="#43200a"
+              stroke-width="1.3"
+            />
+            <circle cx="19" cy="75" r="2" fill="#43200a" />
+            <line
+              x1="48"
+              y1="74"
+              x2="56"
+              y2="74"
+              stroke="#43200a"
+              stroke-width="2"
+            />
+          </g>
+        </g>
+
+        <!-- COMPONENTE 4: CPU (Unidade Central de Processamento) -->
+        <g class="node-group" id="node-cpu" onclick="selectComponent('cpu')">
+          <rect
+            class="node-box box-shadow-svg"
+            x="838"
+            y="275"
+            width="262"
+            height="122"
+            rx="8"
+            fill="#fdf3d0"
+            stroke="#8c7b46"
+            stroke-width="2"
+          />
+          <text
+            x="969"
+            y="298"
+            text-anchor="middle"
+            fill="#111827"
+            font-size="14"
+            font-weight="700"
+          >
+            CPU (Unidade Central de Processamento)
+          </text>
+
+          <!-- Ícone Vetorial do Processador CPU Amarelo (Idêntico ao Original) -->
+          <g transform="translate(866, 309)">
+            <!-- Pinos Superiores -->
+            <path
+              d="M16 0v8 M25 0v8 M34 0v8 M43 0v8 M52 0v8 M61 0v8"
+              stroke="#374151"
+              stroke-width="2.2"
+              stroke-linecap="round"
+            />
+            <!-- Pinos Inferiores -->
+            <path
+              d="M16 68v8 M25 68v8 M34 68v8 M43 68v8 M52 68v8 M61 68v8"
+              stroke="#374151"
+              stroke-width="2.2"
+              stroke-linecap="round"
+            />
+            <!-- Pinos Esquerdos -->
+            <path
+              d="M0 16h8 M0 25h8 M0 34h8 M0 43h8 M0 52h8 M0 61h8"
+              stroke="#374151"
+              stroke-width="2.2"
+              stroke-linecap="round"
+            />
+            <!-- Pinos Direitos -->
+            <path
+              d="M68 16h8 M68 25h8 M68 34h8 M68 43h8 M68 52h8 M68 61h8"
+              stroke="#374151"
+              stroke-width="2.2"
+              stroke-linecap="round"
+            />
+            <!-- Corpo Externo do Chip -->
+            <rect
+              x="8"
+              y="8"
+              width="60"
+              height="60"
+              rx="5"
+              fill="#f7d046"
+              stroke="#374151"
+              stroke-width="2"
+            />
+            <!-- Die Interno do Chip -->
+            <rect
+              x="16"
+              y="16"
+              width="44"
+              height="44"
+              rx="2"
+              fill="#f5c211"
+              stroke="#374151"
+              stroke-width="1.6"
+            />
+            <text
+              x="38"
+              y="44"
+              text-anchor="middle"
+              fill="#111827"
+              font-size="16.5"
+              font-weight="800"
+            >
+              CPU
+            </text>
+          </g>
+
+          <!-- Tópicos Internos da CPU em PT-BR -->
+          <g
+            transform="translate(954, 333)"
+            fill="#111827"
+            font-size="14.5"
+            font-weight="600"
+          >
+            <text x="0" y="0">• ULA</text>
+            <text x="0" y="19">• Unidade de Controle</text>
+            <text x="0" y="38">• Cache</text>
+          </g>
+        </g>
+      </svg>
+
+      <!-- Card Informativo Flutuante (Aparece ao clicar em um Componente) -->
+      <div
+        id="info-card"
+        class="hidden absolute bottom-4 left-4 right-4 sm:right-auto sm:w-96 bg-white/95 backdrop-blur-md border-l-4 border-blue-600 rounded-xl shadow-lg p-4 transition-all z-30"
+      >
+        <div class="flex items-start justify-between">
+          <div>
+            <span
+              id="info-badge"
+              class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-blue-100 text-blue-800"
+              >Módulo Selecionado</span
+            >
+            <h3 id="info-title" class="text-base font-bold text-slate-900 mt-1">
+              Processador (CPU)
+            </h3>
+          </div>
+          <button
+            onclick="setFilter('all')"
+            class="text-slate-400 hover:text-slate-600 p-1"
+          >
+            ✕
+          </button>
+        </div>
+        <p id="info-desc" class="text-xs text-slate-600 mt-1.5 leading-relaxed">
+          Executa as instruções do sistema através da ULA, Unidade de Controle e
+          memória Cache.
+        </p>
+      </div>
+    </div>
+
+    <!-- Dica Rodapé (Ocultável no Modo Limpo) -->
+    <div
+      id="footer-tip"
+      class="w-full max-w-[1150px] mt-2.5 flex flex-wrap items-center justify-between text-xs text-slate-500 px-1"
+    >
+      <span
+        >💡 <strong>Dica:</strong> Clique em qualquer componente (<strong
+          >SO, CPU, RAM ou SSD</strong
+        >) para isolar suas conexões ou use o botão
+        <strong>"Modo GIF / Slide Limpo"</strong> para gravar sem menus.</span
+      >
+      <span class="font-medium text-slate-400"
+        >Esquema de Interdependência Sistêmica (PT-BR)</span
+      >
+    </div>
+
+    <script>
+      let isPaused = false;
+
+      // Descrições extraídas exatamente do seu slide
+      const componentDetails = {
+        os: {
+          badge: "Sistema Central",
+          title: "Sistema Operacional (SO)",
+          desc: "Gerencia os recursos de hardware, o escalonamento de processos, a alocação de memória RAM e o acesso ao sistema de arquivos.",
+          color: "border-blue-800",
+        },
+        cpu: {
+          badge: "Processamento",
+          title: "Processador (CPU)",
+          desc: "Executa as instruções do sistema continuamente utilizando a ULA (Unidade Lógica e Aritmética), Unidade de Controle e memória Cache.",
+          color: "border-amber-500",
+        },
+        ram: {
+          badge: "Memória Volátil",
+          title: "Memória RAM (Principal)",
+          desc: "Mantém dados e instruções ativamente em uso com acesso de alta velocidade para alimentar a CPU sem gargalos.",
+          color: "border-emerald-600",
+        },
+        ssd: {
+          badge: "Armazenamento Permanente",
+          title: "Armazenamento (SSD / HD)",
+          desc: "Guarda os arquivos e o sistema de forma permanente (não volátil), trocando dados com a RAM e o barramento de E/S.",
+          color: "border-orange-600",
+        },
+      };
+
+      // Filtra fluxos pelos botões superiores
+      function setFilter(filterType) {
+        // Atualiza visual dos botões
+        document.querySelectorAll(".filter-btn").forEach((btn) => {
+          btn.classList.remove("bg-blue-600", "text-white");
+          btn.classList.add("bg-slate-100", "text-slate-700");
+        });
+        const activeBtn = document.getElementById(`btn-${filterType}`);
+        if (activeBtn) {
+          activeBtn.classList.remove("bg-slate-100", "text-slate-700");
+          activeBtn.classList.add("bg-blue-600", "text-white");
+        }
+
+        // Oculta card de componente individual
+        document.getElementById("info-card").classList.add("hidden");
+
+        // Remove seleção individual de caixas
+        document.querySelectorAll(".node-group").forEach((node) => {
+          node.classList.remove("dimmed", "highlighted-node");
+        });
+
+        // Filtra os grupos de setas
+        document.querySelectorAll(".flow-group").forEach((group) => {
+          const flows = group.getAttribute("data-flows").split(" ");
+          if (filterType === "all" || flows.includes(filterType)) {
+            group.classList.remove("dimmed");
+          } else {
+            group.classList.add("dimmed");
+          }
+        });
+      }
+
+      // Seleciona um componente clicando diretamente na caixa do diagrama
+      function selectComponent(nodeId) {
+        // Desmarca botões de filtro
+        document.querySelectorAll(".filter-btn").forEach((btn) => {
+          btn.classList.remove("bg-blue-600", "text-white");
+          btn.classList.add("bg-slate-100", "text-slate-700");
+        });
+
+        // Destaca o componente clicado e esmaece fluxos não relacionados
+        document.querySelectorAll(".node-group").forEach((node) => {
+          if (node.id === `node-${nodeId}`) {
+            node.classList.remove("dimmed");
+            node.classList.add("highlighted-node");
+          } else {
+            node.classList.remove("highlighted-node");
+            node.classList.remove("dimmed");
+          }
+        });
+
+        document.querySelectorAll(".flow-group").forEach((group) => {
+          const connectedNodes = group.getAttribute("data-nodes").split(" ");
+          if (connectedNodes.includes(nodeId)) {
+            group.classList.remove("dimmed");
+          } else {
+            group.classList.add("dimmed");
+          }
+        });
+
+        // Exibe o card informativo correspondente ao slide
+        const info = componentDetails[nodeId];
+        const card = document.getElementById("info-card");
+        document.getElementById("info-badge").textContent = info.badge;
+        document.getElementById("info-title").textContent = info.title;
+        document.getElementById("info-desc").textContent = info.desc;
+        card.classList.remove("hidden");
+      }
+
+      // Controla a velocidade dos pulsos e linhas tracejadas
+      function updateSpeed(multiplier) {
+        const streams = document.querySelectorAll(".animated-stream");
+        streams.forEach((s) => {
+          s.style.animationDuration = `${(1.2 / multiplier).toFixed(2)}s`;
+        });
+
+        const animations = document.querySelectorAll("animateMotion");
+        animations.forEach((anim) => {
+          const parentCircle = anim.parentElement;
+          const baseDur = parseFloat(
+            parentCircle.getAttribute("data-base-dur") || 2.5,
+          );
+          anim.setAttribute("dur", `${(baseDur / multiplier).toFixed(2)}s`);
+        });
+      }
+
+      // Pausa ou retoma a animação SVG e CSS
+      function togglePause() {
+        const svg = document.getElementById("main-svg");
+        const streams = document.querySelectorAll(".animated-stream");
+        const pauseIcon = document.getElementById("pause-icon");
+        const pauseText = document.getElementById("pause-text");
+
+        if (!isPaused) {
+          svg.pauseAnimations();
+          streams.forEach((s) => (s.style.animationPlayState = "paused"));
+          pauseIcon.textContent = "▶";
+          pauseText.textContent = "Continuar";
+          isPaused = true;
+        } else {
+          svg.unpauseAnimations();
+          streams.forEach((s) => (s.style.animationPlayState = "running"));
+          pauseIcon.textContent = "⏸";
+          pauseText.textContent = "Pausar";
+          isPaused = false;
+        }
+      }
+
+      // Modo Apresentação / Gravador de GIF (Esconde controles para captura limpa)
+      function toggleCleanMode(enable) {
+        const controlBar = document.getElementById("control-bar");
+        const footerTip = document.getElementById("footer-tip");
+        const exitBtn = document.getElementById("exit-clean-btn");
+        const infoCard = document.getElementById("info-card");
+
+        if (enable) {
+          setFilter("all");
+          controlBar.classList.add("hidden");
+          footerTip.classList.add("hidden");
+          infoCard.classList.add("hidden");
+          exitBtn.classList.remove("hidden");
+        } else {
+          controlBar.classList.remove("hidden");
+          footerTip.classList.remove("hidden");
+          exitBtn.classList.add("hidden");
+        }
+      }
+    </script>
+  </body>
+</html>

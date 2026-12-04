@@ -331,6 +331,22 @@ export default function Home() {
           </div>
         </section>
         <section className="home-bottom">
+          <Link
+            href="/instalacao-e-manutencao-de-computadores"
+            className="feature-panel computer-panel"
+          >
+            <div className="feature-icon">
+              <Icon name="layers" size={25} />
+            </div>
+            <div>
+              <h2>Instalação e Manutenção de computadores</h2>
+              <p>
+                Pratique montagem, BIOS/UEFI, instalação de sistemas e
+                diagnóstico no simulador 3D.
+              </p>
+            </div>
+            <Icon name="arrow" size={22} />
+          </Link>
           <Link href="/trilhas" className="feature-panel">
             <div className="feature-icon">
               <Icon name="project" size={25} />
